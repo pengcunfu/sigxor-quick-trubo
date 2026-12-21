@@ -1,0 +1,14 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "SimpleVpn",
+  "outputfilename": "SimpleVpn",
+  "frontend:dir": "frontend",
+  "wailsjsdir": "./frontend",
+  "info": {
+    "productName": "QuickVpn 服务器内网互联",
+    "productVersion": "2.0.0"
+  },
+  "author": {
+    "name": "SimpleVpn"
+  }
+}

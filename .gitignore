@@ -1,0 +1,9 @@
+# 构建产物与运行时生成
+build/bin/
+*-res.syso
+
+# wails build 自动生成的绑定（可重新生成）
+frontend/wailsjs/
+
+# 前端构建产物若使用 Vite 等工具
+node_modules/

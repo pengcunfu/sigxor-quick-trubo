@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickVpn · 服务器内网互联</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- 顶部快捷操作区 -->
+    <section class="quick-bar">
+      <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true">
+        <g stroke="#fff" stroke-width="4.6" stroke-linecap="round">
+          <line x1="32" y1="32" x2="32" y2="14.5"/>
+          <line x1="32" y1="32" x2="16.5" y2="42"/>
+          <line x1="32" y1="32" x2="47.5" y2="42"/>
+        </g>
+        <g fill="#fff">
+          <circle cx="32" cy="14.5" r="6"/>
+          <circle cx="16.5" cy="42" r="6"/>
+          <circle cx="47.5" cy="42" r="6"/>
+          <circle cx="32" cy="32" r="9.5"/>
+        </g>
+      </svg>
+      <div class="quick-text">
+        <div class="quick-title" id="quickTitle">服务器内网互联</div>
+        <div class="quick-hint" id="quickHint">WireGuard · Hub-and-Spoke · SSH 下发</div>
+      </div>
+      <button id="btnCheckStatus" class="btn btn-sky">检查状态</button>
+      <button id="btnApplyAll" class="btn btn-white">应用配置到全部</button>
+      <button id="btnAddServer" class="btn btn-white">添加服务器</button>
+    </section>
+
+    <div class="progress-wrap">
+      <div class="progress" id="progressBar" hidden>
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- 组网设置 -->
+    <section class="card meta-row">
+      <span class="field-label">组网名称</span>
+      <input id="netNameInput" class="input meta-name" type="text" value="默认组网" />
+      <span class="field-label">隧道网段</span>
+      <input id="tunnelCidrInput" class="input meta-cidr" type="text" value="10.99.0.0/24" />
+      <button id="btnSaveMeta" class="btn btn-light btn-small">保存组网设置</button>
+      <span class="spacer"></span>
+      <span class="count-strong" id="serverCount">服务器：0</span>
+      <span class="count-muted" id="onlineCount">在线：0</span>
+    </section>
+
+    <!-- 校验条 -->
+    <section class="validation-bar" id="validationBar" hidden></section>
+
+    <!-- 服务器列表 -->
+    <section class="card nodes-card">
+      <div class="card-title">服务器列表（Hub 为中心，Spoke 主动外连）</div>
+      <div class="srv-header" id="srvHeader">
+        <div class="col col-index">序号</div>
+        <div class="col col-name">名称</div>
+        <div class="col col-role">角色</div>
+        <div class="col col-host">公网地址</div>
+        <div class="col col-tunnel">隧道 IP</div>
+        <div class="col col-lans">内网网段</div>
+        <div class="col col-ssh">SSH</div>
+        <div class="col col-status">状态</div>
+        <div class="col col-actions">操作</div>
+      </div>
+      <div class="srv-viewport" id="srvViewport">
+        <div class="srv-empty" id="srvEmpty">暂无服务器 · 点击「添加服务器」开始（至少需要一台公网 IP 的 Hub）</div>
+        <table class="srv-table" id="srvTable" hidden>
+          <tbody id="srvRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 详情面板 -->
+    <section class="card detail-card" id="detailCard" hidden>
+      <div class="detail-head">
+        <div class="card-title" id="detailTitle">服务器详情</div>
+        <span class="spacer"></span>
+        <button id="btnPing" class="btn btn-light btn-small">Ping 测试</button>
+        <input id="pingInput" class="input ping-input" type="text" placeholder="目标 IP（隧道 IP / 内网 IP）" />
+        <button id="btnPreviewCfg" class="btn btn-light btn-small">预览 wg0.conf</button>
+      </div>
+      <div class="detail-grid" id="detailGrid"></div>
+      <div class="detail-log" id="detailLog" hidden></div>
+    </section>
+
+    <!-- 客户端设备 -->
+    <section class="card client-card">
+      <div class="detail-head">
+        <div class="card-title">客户端设备（导出的 .conf，笔记本直接接入全部内网）</div>
+        <span class="spacer"></span>
+        <button id="btnAddClient" class="btn btn-light btn-small">添加客户端</button>
+      </div>
+      <div id="clientList" class="client-list"></div>
+    </section>
+
+    <!-- 状态栏 -->
+    <footer class="status-bar">
+      <span id="statusText">就绪 · 添加 Hub 与 Spoke 服务器后点击「应用配置到全部」</span>
+    </footer>
+  </div>
+
+  <!-- 提示/文本弹窗 -->
+  <div class="modal-mask" id="modalMask" hidden>
+    <div class="modal">
+      <div class="modal-title" id="modalTitle">提示</div>
+      <div class="modal-body" id="modalBody"></div>
+      <textarea class="modal-textarea" id="modalTextarea" hidden readonly></textarea>
+      <div class="modal-actions">
+        <button id="modalCopy" class="btn btn-light" hidden>复制</button>
+        <button id="modalOk" class="btn btn-primary">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 服务器编辑弹窗 -->
+  <div class="modal-mask" id="editMask" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-title" id="editTitle">添加服务器</div>
+      <div class="form-grid" id="editForm">
+        <label class="form-item"><span>名称 *</span><input id="fName" class="input" type="text" placeholder="如 ali-hk" /></label>
+        <label class="form-item"><span>角色 *</span>
+          <select id="fRole" class="input">
+            <option value="hub">Hub（公网入口，中转）</option>
+            <option value="spoke">Spoke（主动外连 Hub）</option>
+          </select>
+        </label>
+        <label class="form-item"><span>SSH 地址 *</span><input id="fHost" class="input" type="text" placeholder="公网 IP 或域名" /></label>
+        <label class="form-item"><span>SSH 端口</span><input id="fPort" class="input" type="number" value="22" /></label>
+        <label class="form-item"><span>SSH 用户 *</span><input id="fUser" class="input" type="text" value="root" /></label>
+        <label class="form-item"><span>SSH 密码</span><input id="fPass" class="input" type="password" placeholder="留空则不保存（应用时输入）" /></label>
+        <label class="form-item"><span>SSH 私钥路径</span><input id="fKey" class="input" type="text" placeholder="可选，如 ~/.ssh/id_rsa" /></label>
+        <label class="form-item"><span>Sudo 密码</span><input id="fSudo" class="input" type="password" placeholder="非 root 用户时填写" /></label>
+        <label class="form-item"><span>WireGuard 端口</span><input id="fWGPort" class="input" type="number" value="51820" /></label>
+        <label class="form-item"><span>隧道 IP</span><input id="fTunnel" class="input" type="text" placeholder="留空自动分配" /></label>
+        <label class="form-item"><span>MTU</span><input id="fMTU" class="input" type="number" value="1420" /></label>
+        <label class="form-item"><span>内网网段</span><input id="fLANs" class="input" type="text" placeholder="10.20.0.0/16, 10.21.0.0/16" /></label>
+        <label class="form-item"><span>内网网卡</span><input id="fIface" class="input" type="text" placeholder="留空自动探测默认路由网卡" /></label>
+        <label class="form-item"><span>探针 IP</span><input id="fProbe" class="input" type="text" placeholder="可选，本内网里的一个可达 IP" /></label>
+        <label class="form-item form-check"><input id="fSNAT" type="checkbox" /><span>SNAT：对进入本站内网的隧道流量做 MASQUERADE（免改路由器，代价是丢失真实源 IP）</span></label>
+      </div>
+      <div class="modal-actions">
+        <button id="editCancel" class="btn btn-light">取消</button>
+        <button id="editSave" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 凭据输入弹窗 -->
+  <div class="modal-mask" id="credMask" hidden>
+    <div class="modal">
+      <div class="modal-title">输入 SSH 密码</div>
+      <div class="modal-body">以下服务器未保存 SSH 密码，请输入本次使用的密码：</div>
+      <div id="credForm" class="cred-form"></div>
+      <div class="modal-actions">
+        <button id="credCancel" class="btn btn-light">取消</button>
+        <button id="credOk" class="btn btn-primary">继续</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 应用进度弹窗 -->
+  <div class="modal-mask" id="applyMask" hidden>
+    <div class="modal modal-wide modal-apply">
+      <div class="modal-title" id="applyTitle">应用配置</div>
+      <div class="apply-body" id="applyBody"></div>
+      <div class="modal-actions">
+        <button id="applyClose" class="btn btn-primary" disabled>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 客户端编辑弹窗 -->
+  <div class="modal-mask" id="clientMask" hidden>
+    <div class="modal">
+      <div class="modal-title" id="clientTitle">添加客户端</div>
+      <div class="form-grid single">
+        <label class="form-item"><span>名称 *</span><input id="cfName" class="input" type="text" placeholder="如 laptop" /></label>
+        <label class="form-item"><span>隧道 IP</span><input id="cfTunnel" class="input" type="text" placeholder="留空自动分配" /></label>
+      </div>
+      <div class="modal-actions">
+        <button id="clientCancel" class="btn btn-light">取消</button>
+        <button id="clientSave" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
