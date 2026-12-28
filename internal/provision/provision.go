@@ -55,6 +55,9 @@ func BuildCommandPlan(net *model.Network, srv *model.Server) (*Plan, error) {
 
 // Deploy 对一台服务器执行完整部署流程（幂等）。每一步的结果通过 cb 回调。
 func Deploy(net *model.Network, srv *model.Server, passwordOverride string, cb StepCallback) error {
+	if srv.IsWindows() {
+		return deployWindows(net, srv, passwordOverride, cb)
+	}
 	report := func(key, state, msg, log string) {
 		if cb != nil {
 			cb(srv.ID, key, state, msg, log)
@@ -278,6 +281,9 @@ type Status struct {
 
 // CollectStatus 连接服务器采集 wg0 状态；hub / 探针 IP 由调用方决定。
 func CollectStatus(srv *model.Server, passwordOverride string) Status {
+	if srv.IsWindows() {
+		return collectStatusWindows(srv, passwordOverride)
+	}
 	st := Status{}
 	client, err := sshx.Dial(sshx.OptionsFromServer(*srv, passwordOverride))
 	if err != nil {

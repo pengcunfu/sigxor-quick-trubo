@@ -123,18 +123,26 @@ func Validate(nw *model.Network) []model.ValidationIssue {
 		if strings.TrimSpace(s.Name) == "" {
 			addWarn(serverID, "服务器缺少名称")
 		}
-		if strings.TrimSpace(s.SSHHost) == "" {
+		if s.Local {
+			// 本机 Windows 节点：不需要 SSH 凭据；但本机作为 Hub 时仍需公网地址供对端连接
+			if s.Role == model.RoleHub && strings.TrimSpace(s.SSHHost) == "" {
+				addErr(serverID, "%s（本机 Hub）需要填写公网地址，供 Spoke 与客户端连接", owner)
+			}
+		} else if strings.TrimSpace(s.SSHHost) == "" {
 			addErr(serverID, "%s 缺少 SSH 地址", owner)
 		} else {
 			if ip := net.ParseIP(strings.TrimSpace(s.SSHHost)); ip != nil && isPrivateIP(ip) && s.Role == model.RoleHub {
 				addWarn(serverID, "%s（Hub）的公网地址 %s 看起来是内网地址，Spoke 可能无法连入", owner, s.SSHHost)
 			}
+			if s.SSHPort != 0 && (s.SSHPort < 1 || s.SSHPort > 65535) {
+				addErr(serverID, "%s 的 SSH 端口 %d 无效", owner, s.SSHPort)
+			}
+			if strings.TrimSpace(s.SSHUser) == "" {
+				addErr(serverID, "%s 缺少 SSH 用户名", owner)
+			}
 		}
-		if s.SSHPort != 0 && (s.SSHPort < 1 || s.SSHPort > 65535) {
-			addErr(serverID, "%s 的 SSH 端口 %d 无效", owner, s.SSHPort)
-		}
-		if strings.TrimSpace(s.SSHUser) == "" {
-			addErr(serverID, "%s 缺少 SSH 用户名", owner)
+		if s.IsWindows() && s.SNAT {
+			addWarn(serverID, "%s 是 Windows 节点，暂不支持 SNAT；如需内网主机互访请在路由器添加静态路由", owner)
 		}
 		if s.Role == model.RoleHub && (s.WGPort < 1 || s.WGPort > 65535) {
 			addErr(serverID, "%s 的 WireGuard 端口 %d 无效", owner, s.WGPort)
@@ -171,9 +179,16 @@ func Validate(nw *model.Network) []model.ValidationIssue {
 		}
 	}
 
+	localClientCount := 0
 	for i := range nw.Clients {
 		c := &nw.Clients[i]
 		owner := displayNameClient(c)
+		if c.Local {
+			localClientCount++
+			if localClientCount > 1 {
+				addErr("", "只能有一个「本机」客户端设备")
+			}
+		}
 		if strings.TrimSpace(c.Name) == "" {
 			addWarn("", "客户端缺少名称")
 		}

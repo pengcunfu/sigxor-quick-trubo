@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"golang.org/x/crypto/ssh"
 
@@ -51,11 +52,12 @@ type Result struct {
 	Output   string
 }
 
-// Client 是一个到远程 Linux 服务器的 SSH 会话封装。
+// Client 是一个到远程服务器（Linux 或 Windows OpenSSH）的 SSH 会话封装。
 type Client struct {
-	sudo   bool   // 当前登录用户是否非 root（需要 sudo）
-	sudopw string // sudo 密码（经 stdin 传入）
-	conn   *ssh.Client
+	sudo      bool   // 当前登录用户是否非 root（需要 sudo，仅 Linux）
+	sudopw    string // sudo 密码（经 stdin 传入）
+	conn      *ssh.Client
+	isWindows bool // 远端是否为 Windows（Windows OpenSSH）
 }
 
 var knownHostsMu sync.Mutex
@@ -105,8 +107,13 @@ func Dial(opts Options) (*Client, error) {
 		return nil, fmt.Errorf("SSH 连接 %s 失败: %w", addr, err)
 	}
 
-	// 判断是否需要 sudo（非 root 时）
 	c := &Client{conn: conn, sudopw: opts.SudoPassword}
+	// 先探测是否为 Windows OpenSSH（powershell 可用且 $env:OS 为 Windows_NT）
+	if res, err := c.runFull(`powershell -NoProfile -NonInteractive -Command "Write-Output $env:OS"`, nil); err == nil && res.ExitCode == 0 && strings.Contains(res.Output, "Windows_NT") {
+		c.isWindows = true
+		return c, nil
+	}
+	// Linux：判断是否需要 sudo（非 root 时）
 	out, err := c.runRaw("id -u")
 	if err != nil {
 		_ = conn.Close()
@@ -138,6 +145,28 @@ func (c *Client) Close() error {
 
 // NeedsSudo 报告当前登录用户是否为非 root。
 func (c *Client) NeedsSudo() bool { return c.sudo }
+
+// IsWindows 报告远端是否为 Windows（Windows OpenSSH Server）。
+func (c *Client) IsWindows() bool { return c.isWindows }
+
+// RunPowerShell 在 Windows 远端执行一段 PowerShell 脚本（经 -EncodedCommand 传入，避免引号转义问题）。
+func (c *Client) RunPowerShell(script string) (Result, error) {
+	if !c.isWindows {
+		return Result{}, fmt.Errorf("远端不是 Windows，无法执行 PowerShell")
+	}
+	encoded := encodePowerShell(script)
+	return c.runFull("powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "+encoded, nil)
+}
+
+// encodePowerShell 把脚本编码为 powershell -EncodedCommand 需要的 Base64（UTF-16LE）。
+func encodePowerShell(script string) string {
+	u := utf16.Encode([]rune(script))
+	buf := make([]byte, 0, len(u)*2)
+	for _, r := range u {
+		buf = append(buf, byte(r), byte(r>>8))
+	}
+	return base64.StdEncoding.EncodeToString(buf)
+}
 
 // Run 以 root（必要时经 sudo -S，密码走 stdin）执行一条 shell 命令。
 func (c *Client) Run(command string) (Result, error) {
@@ -199,7 +228,11 @@ func isExitError(err error, target **ssh.ExitError) bool {
 
 // WriteFile 以 root 写入远端文件：内容经本地 base64 后通过 stdin 传给 `base64 -d > 路径`，再做 chmod。
 // 避免引号、换行、$ 变量等转义问题，也不让内容出现在命令行里。
+// Windows 远端走 WriteFileWindows。
 func (c *Client) WriteFile(path, content string, mode int) error {
+	if c.isWindows {
+		return c.WriteFileWindows(path, content)
+	}
 	encoded := base64.StdEncoding.EncodeToString([]byte(content))
 	cmd := fmt.Sprintf("mkdir -p %s && base64 -d > %s && chmod %o %s",
 		shellQuote(dirOf(path)), shellQuote(path), mode, shellQuote(path))
@@ -220,6 +253,23 @@ func (c *Client) WriteFile(path, content string, mode int) error {
 	}
 	if err := session.Run(cmd); err != nil {
 		return fmt.Errorf("写入 %s 失败: %v %s", path, err, strings.TrimSpace(stderr.String()))
+	}
+	return nil
+}
+
+// WriteFileWindows 在 Windows 远端写入文件（自动创建目录）。
+func (c *Client) WriteFileWindows(path, content string) error {
+	b64 := base64.StdEncoding.EncodeToString([]byte(content))
+	script := fmt.Sprintf(`$p = '%s'
+$dir = Split-Path -Parent $p
+if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+[IO.File]::WriteAllBytes($p, [Convert]::FromBase64String('%s'))`, strings.ReplaceAll(path, "'", "''"), b64)
+	res, err := c.RunPowerShell(script)
+	if err != nil {
+		return fmt.Errorf("写入 %s 失败: %w", path, err)
+	}
+	if res.ExitCode != 0 {
+		return fmt.Errorf("写入 %s 失败: %s", path, strings.TrimSpace(res.Output))
 	}
 	return nil
 }

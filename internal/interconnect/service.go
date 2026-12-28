@@ -3,6 +3,8 @@ package interconnect
 import (
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"simplevpn/internal/settings"
 	"simplevpn/internal/sshx"
 	"simplevpn/internal/wg"
+	"simplevpn/internal/winwg"
 )
 
 // StepEvent 是部署步骤的状态事件（推送到前端）。
@@ -117,6 +120,13 @@ func (s *Service) SaveNetworkMeta(name, tunnelCIDR string) error {
 // SaveServer 新增或更新一台服务器：补齐 ID、密钥、隧道 IP，并落盘。
 func (s *Service) SaveServer(draft model.Server) (model.Server, error) {
 	draft.Name = strings.TrimSpace(draft.Name)
+	draft.OS = strings.ToLower(strings.TrimSpace(draft.OS))
+	if draft.Local {
+		draft.OS = model.OSWindows
+	}
+	if draft.OS == "" {
+		draft.OS = model.OSLinux
+	}
 	draft.SSHHost = strings.TrimSpace(draft.SSHHost)
 	draft.SSHUser = strings.TrimSpace(draft.SSHUser)
 	draft.SSHKeyPath = strings.TrimSpace(draft.SSHKeyPath)
@@ -134,11 +144,18 @@ func (s *Service) SaveServer(draft model.Server) (model.Server, error) {
 	if !draft.Role.Valid() {
 		return draft, errors.New("角色必须是 Hub 或 Spoke")
 	}
-	if draft.SSHHost == "" {
-		return draft, errors.New("请填写 SSH 地址（公网 IP 或域名）")
+	if draft.OS != model.OSLinux && draft.OS != model.OSWindows {
+		return draft, errors.New("节点系统必须是 linux 或 windows")
 	}
-	if draft.SSHUser == "" {
-		return draft, errors.New("请填写 SSH 用户名")
+	if !draft.Local {
+		if draft.SSHHost == "" {
+			return draft, errors.New("请填写 SSH 地址（公网 IP 或域名）")
+		}
+		if draft.SSHUser == "" {
+			return draft, errors.New("请填写 SSH 用户名")
+		}
+	} else if draft.Role == model.RoleHub && draft.SSHHost == "" {
+		return draft, errors.New("本机 Hub 需要填写公网地址（供 Spoke 与客户端连接）")
 	}
 	if draft.SSHPort <= 0 || draft.SSHPort > 65535 {
 		draft.SSHPort = 22
@@ -174,6 +191,14 @@ func (s *Service) SaveServer(draft model.Server) (model.Server, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if draft.Local {
+		for i := range s.net.Servers {
+			if s.net.Servers[i].Local && s.net.Servers[i].ID != draft.ID {
+				return draft, errors.New("组网中只能有一台本机节点")
+			}
+		}
+	}
 
 	if draft.ID == "" {
 		draft.ID = model.NewUUID()
@@ -255,6 +280,13 @@ func (s *Service) SaveClient(draft model.ClientDevice) (model.ClientDevice, erro
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if draft.Local {
+		for i := range s.net.Clients {
+			if s.net.Clients[i].Local && s.net.Clients[i].ID != draft.ID {
+				return draft, errors.New("已存在本机客户端设备")
+			}
+		}
+	}
 	if draft.ID == "" {
 		draft.ID = model.NewUUID()
 		s.net.Clients = append(s.net.Clients, draft)
@@ -443,7 +475,7 @@ func (s *Service) ApplyServer(serverID string, opts ApplyOptions) error {
 }
 
 func (s *Service) applyOne(nw *model.Network, srv *model.Server, passwordOverride string) error {
-	if passwordOverride == "" && srv.SSHPassword == "" && srv.SSHKeyPath == "" {
+	if !srv.Local && passwordOverride == "" && srv.SSHPassword == "" && srv.SSHKeyPath == "" {
 		err := fmt.Errorf("未保存 SSH 密码且未设置私钥，无法连接 %s", srv.Name)
 		s.emitStep(StepEvent{ServerID: srv.ID, Step: "ssh", State: "failed", Message: "缺少 SSH 凭据", Log: err.Error()})
 		return err
@@ -598,21 +630,102 @@ func (s *Service) Ping(serverID, target, passwordOverride string) (model.PingRes
 	if target == "" {
 		return model.PingResult{}, errors.New("请输入要 ping 的目标地址")
 	}
+	if srv.Local {
+		raw, err := exec.Command("ping", "-n", "3", "-w", "2000", target).CombinedOutput()
+		out := model.PingResult{Output: strings.TrimSpace(string(raw))}
+		if err != nil {
+			return out, fmt.Errorf("ping 失败: %w", err)
+		}
+		if rtt, ok := provision.ParseWindowsPing(string(raw)); ok {
+			out.OK = true
+			out.RTTMs = rtt
+		}
+		return out, nil
+	}
 	client, err := sshx.Dial(sshx.OptionsFromServer(*srv, passwordOverride))
 	if err != nil {
 		return model.PingResult{Output: err.Error()}, err
 	}
 	defer client.Close()
-	res, err := client.Run(provision.PingCommand(target, 3))
+	res, err := client.Run(provision.PingCommandFor(srv, target, 3))
 	if err != nil {
 		return model.PingResult{Output: res.Output}, err
 	}
 	out := model.PingResult{Output: strings.TrimSpace(res.Output)}
-	if rtt, ok := provision.ParsePing(res.Output); ok {
+	var rtt int
+	var ok bool
+	if srv.IsWindows() {
+		rtt, ok = provision.ParseWindowsPing(res.Output)
+	} else {
+		rtt, ok = provision.ParsePing(res.Output)
+	}
+	if ok {
 		out.OK = true
 		out.RTTMs = rtt
 	}
 	return out, nil
+}
+
+// LocalClient 返回本机 Windows 客户端设备（未创建时返回 nil）。
+func (s *Service) LocalClient() *model.ClientDevice {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.net.Clients {
+		if s.net.Clients[i].Local {
+			c := s.net.Clients[i].Clone()
+			return &c
+		}
+	}
+	return nil
+}
+
+// EnsureLocalClient 确保本机 Windows 客户端设备存在（不存在则自动创建并分配隧道 IP/密钥）。
+func (s *Service) EnsureLocalClient() (model.ClientDevice, error) {
+	if c := s.LocalClient(); c != nil {
+		return *c, nil
+	}
+	name := "本机 Windows"
+	if host, err := os.Hostname(); err == nil && strings.TrimSpace(host) != "" {
+		name = "本机-" + host
+	}
+	return s.SaveClient(model.ClientDevice{Name: name, Local: true, Keepalive: 25})
+}
+
+// ConnectLocal 把本机 Windows 接入组网：生成本机客户端配置并启动 WireGuard 隧道服务。
+// 注意：Hub 的配置需包含该客户端 peer，若尚未包含请先对 Hub 执行「应用」。
+func (s *Service) ConnectLocal() (model.LocalStatus, error) {
+	client, err := s.EnsureLocalClient()
+	if err != nil {
+		return model.LocalStatus{}, err
+	}
+	cfg, err := s.ExportClientConfig(client.ID)
+	if err != nil {
+		return model.LocalStatus{}, err
+	}
+	if err := winwg.Install(cfg); err != nil {
+		st := winwg.Status()
+		st.TunnelIP = client.TunnelIP
+		return st, err
+	}
+	st := winwg.Status()
+	st.TunnelIP = client.TunnelIP
+	return st, nil
+}
+
+// DisconnectLocal 断开本机 Windows 的 WireGuard 隧道。
+func (s *Service) DisconnectLocal() (model.LocalStatus, error) {
+	err := winwg.Uninstall()
+	st := s.LocalStatus()
+	return st, err
+}
+
+// LocalStatus 返回本机 Windows 客户端隧道状态。
+func (s *Service) LocalStatus() model.LocalStatus {
+	st := winwg.Status()
+	if c := s.LocalClient(); c != nil {
+		st.TunnelIP = c.TunnelIP
+	}
+	return st
 }
 
 func normalizeLANs(lans []string) []string {

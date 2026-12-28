@@ -46,7 +46,9 @@ func BuildHubConfig(net *model.Network, hub *model.Server) (string, error) {
 	fmt.Fprintf(&b, "PrivateKey = %s\n", hub.PrivateKey)
 	fmt.Fprintf(&b, "MTU = %d\n", mtuOrDefault(hub.MTU))
 
-	writeForwardRules(&b, hub, net)
+	if !hub.IsWindows() {
+		writeForwardRules(&b, hub, net)
+	}
 
 	for i := range net.Servers {
 		spoke := &net.Servers[i]
@@ -113,7 +115,9 @@ func BuildSpokeConfig(net *model.Network, spoke *model.Server) (string, error) {
 	fmt.Fprintf(&b, "PrivateKey = %s\n", spoke.PrivateKey)
 	fmt.Fprintf(&b, "MTU = %d\n", mtuOrDefault(spoke.MTU))
 
-	writeForwardRules(&b, spoke, net)
+	if !spoke.IsWindows() {
+		writeForwardRules(&b, spoke, net)
+	}
 
 	b.WriteString("\n[Peer]\n# Hub\n")
 	fmt.Fprintf(&b, "PublicKey = %s\n", hub.PublicKey)

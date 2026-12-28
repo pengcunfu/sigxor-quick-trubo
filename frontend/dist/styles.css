@@ -738,3 +738,41 @@ body {
   max-height: 130px;
   overflow-y: auto;
 }
+
+/* 本机接入 */
+.local-card .detail-head {
+  align-items: center;
+}
+
+.local-status {
+  font-size: 12px;
+  color: #8a94a6;
+  margin-right: 4px;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.local-status.connected {
+  color: #1b8a3a;
+  font-weight: 600;
+}
+
+.local-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6b7686;
+  line-height: 1.6;
+}
+
+.local-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #e3f2fd;
+  color: #1565c0;
+  font-size: 11px;
+  font-weight: 600;
+}

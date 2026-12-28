@@ -27,7 +27,7 @@
       </svg>
       <div class="quick-text">
         <div class="quick-title" id="quickTitle">服务器内网互联</div>
-        <div class="quick-hint" id="quickHint">WireGuard · Hub-and-Spoke · SSH 下发</div>
+        <div class="quick-hint" id="quickHint">WireGuard · Hub-and-Spoke · SSH 下发 · Windows 节点与本机接入</div>
       </div>
       <button id="btnCheckStatus" class="btn btn-sky">检查状态</button>
       <button id="btnApplyAll" class="btn btn-white">应用配置到全部</button>
@@ -90,6 +90,18 @@
       <div class="detail-log" id="detailLog" hidden></div>
     </section>
 
+    <!-- 本机接入 -->
+    <section class="card local-card">
+      <div class="detail-head">
+        <div class="card-title">本机接入（这台 Windows 电脑直接加入组网）</div>
+        <span class="spacer"></span>
+        <span class="local-status" id="localStatusText">检测中...</span>
+        <button id="btnLocalConnect" class="btn btn-primary btn-small">一键接入</button>
+        <button id="btnLocalDisconnect" class="btn btn-light btn-small">断开</button>
+      </div>
+      <div class="local-hint" id="localHint"></div>
+    </section>
+
     <!-- 客户端设备 -->
     <section class="card client-card">
       <div class="detail-head">
@@ -131,6 +143,13 @@
             <option value="spoke">Spoke（主动外连 Hub）</option>
           </select>
         </label>
+        <label class="form-item"><span>节点系统</span>
+          <select id="fOS" class="input">
+            <option value="linux">Linux（SSH + wg-quick）</option>
+            <option value="windows">Windows（SSH + WireGuard for Windows）</option>
+          </select>
+        </label>
+        <label class="form-item form-check"><input id="fLocal" type="checkbox" /><span>本机节点：运行本控制台的这台 Windows 电脑（无需 SSH，应用时触发 UAC 提权）</span></label>
         <label class="form-item"><span>SSH 地址 *</span><input id="fHost" class="input" type="text" placeholder="公网 IP 或域名" /></label>
         <label class="form-item"><span>SSH 端口</span><input id="fPort" class="input" type="number" value="22" /></label>
         <label class="form-item"><span>SSH 用户 *</span><input id="fUser" class="input" type="text" value="root" /></label>

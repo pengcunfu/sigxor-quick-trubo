@@ -177,3 +177,26 @@ func (a *App) CheckStatus(opts interconnect.ApplyOptions) ([]model.ServerStatus,
 func (a *App) Ping(serverID, target, password string) (model.PingResult, error) {
 	return a.service().Ping(serverID, target, password)
 }
+
+// GetLocalStatus 返回本机 Windows 客户端隧道状态。
+func (a *App) GetLocalStatus() model.LocalStatus {
+	return a.service().LocalStatus()
+}
+
+// ConnectLocal 把本机 Windows 接入组网（必要时自动创建本机客户端并触发 UAC 提权）。
+func (a *App) ConnectLocal() (model.LocalStatus, error) {
+	st, err := a.service().ConnectLocal()
+	if err == nil {
+		a.emitEvent("status", "本机已接入组网")
+	}
+	return st, err
+}
+
+// DisconnectLocal 断开本机 Windows 的 WireGuard 隧道。
+func (a *App) DisconnectLocal() (model.LocalStatus, error) {
+	st, err := a.service().DisconnectLocal()
+	if err == nil {
+		a.emitEvent("status", "本机已断开组网")
+	}
+	return st, err
+}

@@ -24,6 +24,7 @@
     issues: [],
     selectedServerId: null,
     selectedClientId: null,
+    localStatus: null,
     busy: false,
   };
 
@@ -53,6 +54,10 @@
     btnPing: $("btnPing"),
     pingInput: $("pingInput"),
     btnPreviewCfg: $("btnPreviewCfg"),
+    localStatusText: $("localStatusText"),
+    localHint: $("localHint"),
+    btnLocalConnect: $("btnLocalConnect"),
+    btnLocalDisconnect: $("btnLocalDisconnect"),
     clientList: $("clientList"),
     btnAddClient: $("btnAddClient"),
     statusText: $("statusText"),
@@ -68,6 +73,8 @@
     editTitle: $("editTitle"),
     fName: $("fName"),
     fRole: $("fRole"),
+    fOS: $("fOS"),
+    fLocal: $("fLocal"),
     fHost: $("fHost"),
     fPort: $("fPort"),
     fUser: $("fUser"),
@@ -169,6 +176,8 @@
     el.btnAddClient.disabled = busy;
     el.btnPing.disabled = busy;
     el.btnPreviewCfg.disabled = busy;
+    el.btnLocalConnect.disabled = busy;
+    el.btnLocalDisconnect.disabled = busy;
     for (const btn of el.srvRows.querySelectorAll("button")) btn.disabled = busy;
   }
 
@@ -183,6 +192,7 @@
     } finally {
       hideProgress();
       setBusy(false);
+      renderLocal();
     }
   }
 
@@ -266,7 +276,7 @@
       if (s.id === state.selectedServerId) tr.classList.add("selected");
       tr.dataset.id = s.id;
       const lanText = (s.lans || []).join(", ") || "-";
-      const sshText = s.sshUser + "@" + s.sshHost + (s.sshPort && s.sshPort !== 22 ? ":" + s.sshPort : "");
+      const sshText = s.local ? "本机节点" : s.sshUser + "@" + s.sshHost + (s.sshPort && s.sshPort !== 22 ? ":" + s.sshPort : "");
       tr.innerHTML =
         '<td class="cell-index">' + (idx + 1) + "</td>" +
         '<td class="cell-name" title="' + escapeHtml(s.name) + '">' + escapeHtml(s.name) + "</td>" +
@@ -275,7 +285,7 @@
         '<td title="' + escapeHtml(s.sshHost) + '">' + escapeHtml(s.sshHost) + "</td>" +
         '<td>' + escapeHtml(s.tunnelIp || "-") + "</td>" +
         '<td title="' + escapeHtml(lanText) + '">' + escapeHtml(lanText) + "</td>" +
-        '<td title="' + escapeHtml(sshText) + '">' + (s.sshPassword || s.sshKeyPath ? "已配置" : "缺认证") + "</td>" +
+        '<td title="' + escapeHtml(sshText) + '">' + (s.local ? "本机" : (s.sshPassword || s.sshKeyPath ? "已配置" : "缺认证")) + "</td>" +
         '<td class="cell-status"><span class="dot ' + si.dot + '"></span><span class="status-text ' + si.cls + '">' +
         escapeHtml(si.text) + "</span></td>" +
         '<td class="cell-actions">' +
@@ -303,6 +313,7 @@
     const st = state.statuses[s.id] || {};
     const kv = (k, v) => '<div class="kv" title="' + escapeHtml(v) + '"><b>' + escapeHtml(k) + "</b>" + escapeHtml(v || "-") + "</div>";
     const mirrors = "mtu " + (s.mtu || 1420) + " · port " + (s.wgPort || 51820) +
+      (s.local ? " · 本机 Windows" : (s.os === "windows" ? " · Windows" : " · Linux")) +
       (s.snat ? " · SNAT " + (s.lanInterface || "自动网卡") : " · 无 SNAT") +
       (s.probeIp ? " · 探针 " + s.probeIp : "");
     el.detailGrid.innerHTML = [
@@ -337,7 +348,8 @@
       const item = document.createElement("div");
       item.className = "client-item";
       item.innerHTML =
-        '<span class="cname">' + escapeHtml(c.name) + '</span>' +
+        '<span class="cname">' + escapeHtml(c.name) + "</span>" +
+        (c.local ? '<span class="local-tag">本机</span>' : "") +
         '<span class="cip">' + escapeHtml(c.tunnelIp || "-") + "</span>" +
         '<button class="btn btn-light btn-small" data-act="export">导出 .conf</button>' +
         '<button class="btn btn-danger btn-small" data-act="delete">删除</button>';
@@ -346,11 +358,52 @@
     }
   }
 
+  function renderLocal() {
+    const st = state.localStatus;
+    const localClient = (state.network.clients || []).find((c) => c.local);
+    let text = "检测中...";
+    if (st) {
+      if (!st.installed) text = "未安装 WireGuard for Windows";
+      else if (st.connected) {
+        text = "已连接";
+        if (st.tunnelIp) text += " · " + st.tunnelIp;
+        if (st.interfaceUp) text += " · 网卡就绪";
+        if (st.handshake && st.handshakeAgeSec >= 0) text += " · 握手 " + st.handshakeAgeSec + "s 前";
+      } else text = "未连接";
+      if (st.lastError) text += " · " + st.lastError;
+    }
+    el.localStatusText.textContent = text;
+    el.localStatusText.className = "local-status" + (st && st.connected ? " connected" : "");
+    el.btnLocalConnect.disabled = state.busy || !!(st && st.connected);
+    el.btnLocalDisconnect.disabled = state.busy || !(st && st.connected);
+    let hint = "";
+    if (localClient) {
+      hint = "本机客户端：" + localClient.name + " · 隧道 IP " + (localClient.tunnelIp || "-") +
+        "。新增本机客户端后，请先对 Hub 点击「应用」下发包含该 peer 的配置，再点击「一键接入」。";
+    } else {
+      hint = "点击「一键接入」会自动创建本机客户端（自动分配隧道 IP 与密钥）。首次使用需先安装 WireGuard for Windows，并对 Hub 应用包含该 peer 的配置。";
+    }
+    if (st && !st.installed) {
+      hint += " 当前未检测到 WireGuard for Windows，请安装：https://www.wireguard.com/install/";
+    }
+    el.localHint.textContent = hint;
+  }
+
+  async function refreshLocalStatus() {
+    try {
+      state.localStatus = await App().GetLocalStatus();
+    } catch (e) {
+      console.error(e);
+    }
+    renderLocal();
+  }
+
   function renderAll() {
     renderHeader();
     renderValidation();
     renderServers();
     renderDetail();
+    renderLocal();
     renderClients();
     if (el.netNameInput.value !== (state.network.name || "")) el.netNameInput.value = state.network.name || "";
     if (el.tunnelCidrInput.value !== (state.network.tunnelCidr || "")) el.tunnelCidrInput.value = state.network.tunnelCidr || "";
@@ -361,12 +414,14 @@
     editingServerId = server ? server.id : null;
     el.editTitle.textContent = server ? "编辑服务器 · " + server.name : "添加服务器";
     const s = server || {
-      name: "", role: "spoke", sshHost: "", sshPort: 22, sshUser: "root", sshPassword: "",
+      name: "", role: "spoke", os: "linux", local: false, sshHost: "", sshPort: 22, sshUser: "root", sshPassword: "",
       sshKeyPath: "", sudoPassword: "", wgPort: 51820, tunnelIp: "", mtu: 1420,
       lans: [], lanInterface: "", probeIp: "", snat: false,
     };
     el.fName.value = s.name || "";
     el.fRole.value = s.role || "spoke";
+    el.fOS.value = s.os === "windows" ? "windows" : "linux";
+    el.fLocal.checked = !!s.local;
     el.fHost.value = s.sshHost || "";
     el.fPort.value = s.sshPort || 22;
     el.fUser.value = s.sshUser || "root";
@@ -380,15 +435,28 @@
     el.fIface.value = s.lanInterface || "";
     el.fProbe.value = s.probeIp || "";
     el.fSNAT.checked = !!s.snat;
+    syncLocalServerFields();
     el.editMask.hidden = false;
     setTimeout(() => el.fName.focus(), 0);
   }
 
+  function syncLocalServerFields() {
+    const local = el.fLocal.checked;
+    if (local) el.fOS.value = "windows";
+    for (const inp of [el.fPort, el.fUser, el.fPass, el.fKey, el.fSudo, el.fOS]) {
+      inp.disabled = local;
+    }
+    el.fHost.placeholder = local ? "公网 IP 或域名（作为 Hub 时必填，供对端连接）" : "公网 IP 或域名";
+  }
+
   function readServerForm() {
+    const local = el.fLocal.checked;
     return {
       id: editingServerId || "",
       name: el.fName.value.trim(),
       role: el.fRole.value,
+      os: local ? "windows" : el.fOS.value,
+      local: local,
       sshHost: el.fHost.value.trim(),
       sshPort: parseInt(el.fPort.value, 10) || 22,
       sshUser: el.fUser.value.trim(),
@@ -407,8 +475,8 @@
 
   async function saveServerEdit() {
     const draft = readServerForm();
-    if (!draft.name || !draft.sshHost || !draft.sshUser) {
-      showModal("请填写名称、SSH 地址与 SSH 用户。", "提示");
+    if (!draft.name || (!draft.local && (!draft.sshHost || !draft.sshUser)) || (draft.local && draft.role === "hub" && !draft.sshHost)) {
+      showModal("请填写名称；非本机节点还需填写 SSH 地址与 SSH 用户，本机节点作为 Hub 时需填写公网地址。", "提示");
       return;
     }
     try {
@@ -450,7 +518,7 @@
   }
 
   async function ensureCredentials(servers) {
-    const need = servers.filter((s) => !s.sshPassword && !s.sshKeyPath);
+    const need = servers.filter((s) => !s.local && !s.sshPassword && !s.sshKeyPath);
     if (!need.length) return true;
     return await new Promise((resolve) => {
       askCredentials(need).then((passwords) => {
@@ -572,6 +640,7 @@
 
   // ---------- 事件绑定 ----------
   el.btnAddServer.addEventListener("click", () => openServerEdit(null));
+  el.fLocal.addEventListener("change", syncLocalServerFields);
   el.editCancel.addEventListener("click", () => (el.editMask.hidden = true));
   el.editSave.addEventListener("click", saveServerEdit);
   el.editMask.addEventListener("click", (e) => {
@@ -739,6 +808,42 @@
     }
   });
 
+  // 本机接入
+  el.btnLocalConnect.addEventListener("click", async () => {
+    await runBusy(async () => {
+      showProgress(0, "正在接入本机（如弹出 UAC 请选择「是」）...");
+      try {
+        const st = await App().ConnectLocal();
+        state.localStatus = st;
+        hideProgress();
+        await refreshState();
+        renderLocal();
+        setStatus(st.connected ? "本机已接入组网" + (st.tunnelIp ? " · " + st.tunnelIp : "") : "隧道服务已启动");
+      } catch (e) {
+        hideProgress();
+        await refreshLocalStatus();
+        throw e;
+      }
+    });
+  });
+
+  el.btnLocalDisconnect.addEventListener("click", async () => {
+    await runBusy(async () => {
+      showProgress(0, "正在断开本机隧道...");
+      try {
+        const st = await App().DisconnectLocal();
+        state.localStatus = st;
+        hideProgress();
+        renderLocal();
+        setStatus("本机已断开组网");
+      } catch (e) {
+        hideProgress();
+        await refreshLocalStatus();
+        throw e;
+      }
+    });
+  });
+
   // 客户端
   el.btnAddClient.addEventListener("click", () => {
     editingClientId = null;
@@ -750,12 +855,13 @@
   });
   el.clientCancel.addEventListener("click", () => (el.clientMask.hidden = true));
   el.clientSave.addEventListener("click", async () => {
-    const draft = { id: editingClientId || "", name: el.cfName.value.trim(), tunnelIp: el.cfTunnel.value.trim(), privateKey: "", publicKey: "", presharedKey: "", keepalive: 25 };
+    const draft = { id: editingClientId || "", name: el.cfName.value.trim(), tunnelIp: el.cfTunnel.value.trim(), privateKey: "", publicKey: "", presharedKey: "", keepalive: 25, local: false };
     try {
       const prev = (state.network.clients || []).find((c) => (c.id || c.id) === editingClientId);
       if (prev) {
         draft.privateKey = prev.privateKey || "";
         draft.presharedKey = prev.presharedKey || "";
+        draft.local = !!prev.local;
       }
       const st = await App().SaveClient(draft);
       el.clientMask.hidden = true;
@@ -850,6 +956,7 @@
   (async function init() {
     try {
       await refreshState();
+      refreshLocalStatus();
       setStatus("就绪 · 添加 Hub 与 Spoke 服务器后点击「应用配置到全部」");
     } catch (e) {
       console.error("init failed", e);

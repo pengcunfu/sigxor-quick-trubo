@@ -1,11 +1,19 @@
 package model
 
+import "strings"
+
 // ServerRole 服务器在组网中的角色。
 type ServerRole string
 
 const (
 	RoleHub   ServerRole = "hub"
 	RoleSpoke ServerRole = "spoke"
+)
+
+// 节点操作系统标识。
+const (
+	OSLinux   = "linux"
+	OSWindows = "windows"
 )
 
 // Valid 报告角色是否有效。
@@ -25,9 +33,11 @@ func (r ServerRole) String() string {
 
 // Server 是一台参与内网互联的服务器。
 type Server struct {
-	ID   string     `json:"id"`
-	Name string     `json:"name"`
-	Role ServerRole `json:"role"`
+	ID    string     `json:"id"`
+	Name  string     `json:"name"`
+	Role  ServerRole `json:"role"`
+	OS    string     `json:"os,omitempty"`    // linux（默认）| windows
+	Local bool       `json:"local,omitempty"` // true = 运行控制台的这台 Windows 电脑本身，无需 SSH
 
 	// SSH 接入
 	SSHHost      string `json:"sshHost"`
@@ -52,6 +62,11 @@ type Server struct {
 	ProbeIP      string   `json:"probeIp,omitempty"`
 }
 
+// IsWindows 报告该节点是否运行在 Windows 上（本机节点固定为 Windows）。
+func (s Server) IsWindows() bool {
+	return s.Local || strings.EqualFold(s.OS, OSWindows)
+}
+
 // Clone 返回服务器的深拷贝。
 func (s Server) Clone() Server {
 	c := s
@@ -68,6 +83,7 @@ type ClientDevice struct {
 	PublicKey    string `json:"publicKey,omitempty"`
 	PresharedKey string `json:"presharedKey,omitempty"`
 	Keepalive    int    `json:"keepalive"`
+	Local        bool   `json:"local,omitempty"` // 本机 Windows 一键接入使用的客户端
 }
 
 // Clone 返回客户端设备的深拷贝。
@@ -109,6 +125,7 @@ func DefaultNetwork() *Network {
 func DefaultServer(role ServerRole) Server {
 	return Server{
 		Role:    role,
+		OS:      OSLinux,
 		SSHPort: 22,
 		WGPort:  51820,
 		MTU:     1420,
@@ -145,4 +162,18 @@ type PingResult struct {
 	OK     bool   `json:"ok"`
 	RTTMs  int    `json:"rttMs"`
 	Output string `json:"output"`
+}
+
+// LocalStatus 是本机 Windows 客户端隧道的运行状态。
+type LocalStatus struct {
+	Installed       bool   `json:"installed"`       // 是否检测到 WireGuard for Windows
+	Connected       bool   `json:"connected"`       // 隧道服务是否在运行
+	InterfaceUp     bool   `json:"interfaceUp"`     // 隧道网卡是否就绪
+	Handshake       string `json:"handshake"`       // 最近握手时间（RFC3339）
+	HandshakeAgeSec int    `json:"handshakeAgeSec"` // 握手距今秒数
+	RX              uint64 `json:"rx"`
+	TX              uint64 `json:"tx"`
+	TunnelIP        string `json:"tunnelIp"`
+	ConfigPath      string `json:"configPath"`
+	LastError       string `json:"lastError"`
 }
