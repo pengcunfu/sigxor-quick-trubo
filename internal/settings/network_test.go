@@ -3,7 +3,7 @@ package settings
 import (
 	"testing"
 
-	"simplevpn/internal/model"
+	"quicktrubo/internal/model"
 )
 
 func TestNetworkStoreRoundTrip(t *testing.T) {

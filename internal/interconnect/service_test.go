@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"simplevpn/internal/model"
+	"quicktrubo/internal/model"
 )
 
 func newTestService(t *testing.T) *Service {

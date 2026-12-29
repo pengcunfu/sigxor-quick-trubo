@@ -65,7 +65,7 @@ func RunPowerShellElevated(script string) (Result, error) {
 	if IsElevated() {
 		return RunPowerShell(script)
 	}
-	dir, err := os.MkdirTemp("", "quickvpn-ps-")
+	dir, err := os.MkdirTemp("", "quicktrubo-ps-")
 	if err != nil {
 		return Result{}, err
 	}

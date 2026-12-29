@@ -3,8 +3,8 @@ package provision
 import (
 	"os/exec"
 
-	"simplevpn/internal/sshx"
-	"simplevpn/internal/winexec"
+	"quicktrubo/internal/sshx"
+	"quicktrubo/internal/winexec"
 )
 
 // runLocalPowerShell 在本机当前权限下执行 PowerShell 脚本。

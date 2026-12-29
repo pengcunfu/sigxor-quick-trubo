@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"simplevpn/internal/model"
+	"quicktrubo/internal/model"
 )
 
 func TestParseWindowsSteps(t *testing.T) {
 	out := strings.Join([]string{
 		"some noise",
-		"@@QVSTEP|detect|ok|Windows 11",
-		"@@QVSTEP|install|skipped|WireGuard for Windows 已安装",
-		"@@QVSTEP|verify|failed|隧道验证失败: 未找到 wg0",
+		"@@QUICKTRUBO_STEP|detect|ok|Windows 11",
+		"@@QUICKTRUBO_STEP|install|skipped|WireGuard for Windows 已安装",
+		"@@QUICKTRUBO_STEP|verify|failed|隧道验证失败: 未找到 wg0",
 		"",
 	}, "\r\n")
 	steps, logs := ParseWindowsSteps(out)
@@ -58,7 +58,7 @@ func TestBuildWindowsDeployScript(t *testing.T) {
 	srv.OS = model.OSWindows
 	srv.TunnelIP = "10.99.0.1"
 	srv.WGPort = 51820
-	cfg := "# managed by QuickVpn\n[Interface]\nAddress = 10.99.0.1/24\n"
+	cfg := "# managed by quicktrubo\n[Interface]\nAddress = 10.99.0.1/24\n"
 	script := BuildWindowsDeployScript(&srv, cfg)
 	if !strings.Contains(script, base64.StdEncoding.EncodeToString([]byte(cfg))) {
 		t.Fatal("script should embed base64 config")
@@ -78,7 +78,7 @@ func TestBuildWindowsDeployScript(t *testing.T) {
 	spoke.TunnelIP = "10.99.0.2"
 	spoke.WGPort = 51820
 	spokeScript := BuildWindowsDeployScript(&spoke, cfg)
-	if strings.Contains(spokeScript, "QuickVpn-WG-Port") {
+	if strings.Contains(spokeScript, "quicktrubo-WG-Port") {
 		t.Fatal("spoke script should not open inbound UDP port rule")
 	}
 }

@@ -16,7 +16,7 @@ func main() {
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:     "QuickVpn · 服务器内网互联",
+		Title:     "quicktrubo",
 		Width:     1100,
 		Height:    700,
 		MinWidth:  960,

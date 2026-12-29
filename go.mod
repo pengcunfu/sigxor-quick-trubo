@@ -1,4 +1,4 @@
-module simplevpn
+module quicktrubo
 
 go 1.26.0
 

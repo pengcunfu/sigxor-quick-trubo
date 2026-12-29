@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"simplevpn/internal/model"
-	"simplevpn/internal/provision"
-	"simplevpn/internal/settings"
-	"simplevpn/internal/winexec"
+	"quicktrubo/internal/model"
+	"quicktrubo/internal/provision"
+	"quicktrubo/internal/settings"
+	"quicktrubo/internal/winexec"
 )
 
-// TunnelName 是本机客户端隧道的名称（WireGuard for Windows 服务名 WireGuardTunnel$QuickVpn）。
-const TunnelName = "QuickVpn"
+// TunnelName 是本机客户端隧道的名称（WireGuard for Windows 服务名 WireGuardTunnel$quicktrubo）。
+const TunnelName = "quicktrubo"
 
 // ErrNotInstalled 表示本机未安装 WireGuard for Windows。
 var ErrNotInstalled = fmt.Errorf("未检测到 WireGuard for Windows，请先安装：https://www.wireguard.com/install/")

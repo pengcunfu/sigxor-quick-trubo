@@ -12,8 +12,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"simplevpn/internal/model"
-	"simplevpn/internal/settings"
+	"quicktrubo/internal/model"
+	"quicktrubo/internal/settings"
 )
 
 // Options 是建立 SSH 连接所需的参数。

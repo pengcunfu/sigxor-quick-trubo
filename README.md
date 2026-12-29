@@ -1,4 +1,4 @@
-# QuickVpn · 服务器内网互联
+# quicktrubo
 
 用 Go + Wails v2 + 原生 HTML/CSS/JS 开发的 Windows 桌面组网控制台：通过 SSH 把 **WireGuard** 隧道下发到多台 Linux 服务器与 Windows 主机，
 把分散的服务器及其背后的内网网段打通（Hub-and-Spoke，至少一台节点有公网 IP）；同时支持把这台 Windows 电脑一键接入组网。
@@ -25,7 +25,7 @@
 - 每台服务器分配隧道 IP 互访；各站内网网段写入对端 `AllowedIPs`，由 wg-quick 自动生成路由。
 - 每站可选 `SNAT`：关闭时保留真实源 IP（需在局域网路由器加一条 `远端网段 via 服务器局域网IP` 的静态路由）；
   开启时对进入本站内网的隧道流量做 MASQUERADE（免改路由器，代价是丢失真实源 IP）。
-- 桌面端生成 X25519 密钥对与每个 Hub↔Spoke 的 PSK，配置带 `# managed by QuickVpn` 标记，已有他人 `wg0.conf` 不自动覆盖。
+- 桌面端生成 X25519 密钥对与每个 Hub↔Spoke 的 PSK，配置带 `# managed by quicktrubo` 标记，已有他人 `wg0.conf` 不自动覆盖。
 - **Windows 节点**：服务器编辑弹窗中把「节点系统」设为 Windows，或勾选「本机节点」直接使用运行控制台的这台 Windows 电脑。
   Windows 节点通过 WireGuard for Windows 运行（`wireguard.exe /installtunnelservice`），由程序经 PowerShell 完成安装、写配置、启动、
   开启 IP 转发（`IPEnableRouter` + `RemoteAccess` 服务）与防火墙放行；远程 Windows 主机复用 SSH（需开启 OpenSSH Server 且为管理员）。
@@ -60,7 +60,7 @@
 │   ├── interconnect/        # Service：服务器 CRUD、自动分配、ApplyAll/ApplyOne、CheckStatus、Ping、导出、本机接入
 │   ├── winexec/             # 本机 Windows PowerShell 执行与 UAC 提权、WireGuard 安装探测
 │   ├── winwg/               # 本机 WireGuard for Windows 隧道管理（安装/卸载/状态）
-│   └── settings/            # network.json、known_hosts.json 读写（%LOCALAPPDATA%\SimpleVpn）
+│   └── settings/            # network.json、known_hosts.json 读写（%LOCALAPPDATA%\quicktrubo）
 ├── build/                   # Wails 构建资源（图标、manifest、版本信息）
 └── docs/                    # 设计方案
 ```
@@ -71,19 +71,19 @@
 无需 Node/CGO；前端为纯静态文件，直接嵌入二进制。
 
 ```bash
-wails build            # 生产构建 → build/bin/SimpleVpn.exe
+wails build            # 生产构建 → build/bin/quicktrubo.exe
 wails build -debug     # 带 DevTools 的调试构建
 go test ./...          # 运行全部单元测试
 ```
 
-> `wails build` 默认会先清空 `build/bin`，请确保 SimpleVpn.exe 未在运行。
+> `wails build` 默认会先清空 `build/bin`，请确保 quicktrubo.exe 未在运行。
 
 ## 运行数据
 
-- 组网配置：`%LOCALAPPDATA%\SimpleVpn\network.json`（含密钥，权限 0600）
-- SSH 已知主机指纹：`%LOCALAPPDATA%\SimpleVpn\known_hosts.json`
-- 本机接入隧道配置：`%LOCALAPPDATA%\SimpleVpn\tunnels\QuickVpn.conf`
-- 本机 / 远程 Windows 节点隧道配置：`%ProgramData%\QuickVpn\wg0.conf`
+- 组网配置：`%LOCALAPPDATA%\quicktrubo\network.json`（含密钥，权限 0600）
+- SSH 已知主机指纹：`%LOCALAPPDATA%\quicktrubo\known_hosts.json`
+- 本机接入隧道配置：`%LOCALAPPDATA%\quicktrubo\tunnels\quicktrubo.conf`
+- 本机 / 远程 Windows 节点隧道配置：`%ProgramData%\quicktrubo\wg0.conf`
 
 ## 使用步骤
 

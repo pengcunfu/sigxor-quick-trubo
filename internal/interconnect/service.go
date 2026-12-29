@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"simplevpn/internal/model"
-	"simplevpn/internal/provision"
-	"simplevpn/internal/settings"
-	"simplevpn/internal/sshx"
-	"simplevpn/internal/wg"
-	"simplevpn/internal/winwg"
+	"quicktrubo/internal/model"
+	"quicktrubo/internal/provision"
+	"quicktrubo/internal/settings"
+	"quicktrubo/internal/sshx"
+	"quicktrubo/internal/wg"
+	"quicktrubo/internal/winwg"
 )
 
 // StepEvent 是部署步骤的状态事件（推送到前端）。

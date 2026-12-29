@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"simplevpn/internal/model"
-	"simplevpn/internal/sshx"
-	"simplevpn/internal/wg"
+	"quicktrubo/internal/model"
+	"quicktrubo/internal/sshx"
+	"quicktrubo/internal/wg"
 )
 
 // Step 是部署流程中的一个步骤。
@@ -107,7 +107,7 @@ func Deploy(net *model.Network, srv *model.Server, passwordOverride string, cb S
 	// 已有他人配置时拒绝覆盖
 	if info.HasWGConf && !info.Managed {
 		report("config", "failed", "目标已存在非本程序管理的 wg0.conf",
-			"/etc/wireguard/wg0.conf 已存在且不带 QuickVpn 标记，为避免覆盖已有隧道已中止。请先备份/移除后重试。")
+			"/etc/wireguard/wg0.conf 已存在且不带 quicktrubo 标记，为避免覆盖已有隧道已中止。请先备份/移除后重试。")
 		return fmt.Errorf("目标 %s 已存在非本程序管理的 /etc/wireguard/wg0.conf", srv.SSHHost)
 	}
 
@@ -142,11 +142,11 @@ func Deploy(net *model.Network, srv *model.Server, passwordOverride string, cb S
 
 	// sysctl
 	report("sysctl", "running", "正在开启内核转发...", "")
-	if err := client.WriteFile("/etc/sysctl.d/99-quickvpn.conf", SysctlConf, 0o644); err != nil {
+	if err := client.WriteFile("/etc/sysctl.d/99-quicktrubo.conf", SysctlConf, 0o644); err != nil {
 		report("sysctl", "failed", "写入 sysctl 配置失败", err.Error())
 		return err
 	}
-	if res, err := client.Run("sysctl -p /etc/sysctl.d/99-quickvpn.conf 2>&1 || sysctl -w net.ipv4.ip_forward=1"); err != nil || res.ExitCode != 0 {
+	if res, err := client.Run("sysctl -p /etc/sysctl.d/99-quicktrubo.conf 2>&1 || sysctl -w net.ipv4.ip_forward=1"); err != nil || res.ExitCode != 0 {
 		log := res.Output
 		if err != nil {
 			log = err.Error()

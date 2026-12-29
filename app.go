@@ -6,8 +6,8 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"simplevpn/internal/interconnect"
-	"simplevpn/internal/model"
+	"quicktrubo/internal/interconnect"
+	"quicktrubo/internal/model"
 )
 
 // App 是暴露给前端（Wails 绑定）的应用对象。

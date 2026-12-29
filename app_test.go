@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"simplevpn/internal/interconnect"
-	"simplevpn/internal/model"
+	"quicktrubo/internal/interconnect"
+	"quicktrubo/internal/model"
 )
 
 func TestAppEndToEnd(t *testing.T) {

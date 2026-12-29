@@ -5,10 +5,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"simplevpn/internal/model"
+	"quicktrubo/internal/model"
 )
 
-// Dir 返回应用数据目录：%LOCALAPPDATA%\SimpleVpn。
+// Dir 返回应用数据目录：%LOCALAPPDATA%\quicktrubo。
 func Dir() string {
 	base := os.Getenv("LOCALAPPDATA")
 	if base == "" {
@@ -18,7 +18,7 @@ func Dir() string {
 		home, _ := os.UserHomeDir()
 		base = filepath.Join(home, "AppData", "Local")
 	}
-	return filepath.Join(base, "SimpleVpn")
+	return filepath.Join(base, "quicktrubo")
 }
 
 // NetworkPath 返回 network.json 的完整路径。
