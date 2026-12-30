@@ -9,14 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"quicktrubo/internal/model"
-	"quicktrubo/internal/provision"
-	"quicktrubo/internal/settings"
-	"quicktrubo/internal/winexec"
+	"SigxorVpn/internal/model"
+	"SigxorVpn/internal/provision"
+	"SigxorVpn/internal/settings"
+	"SigxorVpn/internal/winexec"
 )
 
-// TunnelName 是本机客户端隧道的名称（WireGuard for Windows 服务名 WireGuardTunnel$quicktrubo）。
-const TunnelName = "quicktrubo"
+// TunnelName 是本机客户端隧道的名称（WireGuard for Windows 服务名 WireGuardTunnel$SigxorVpn）。
+const TunnelName = "SigxorVpn"
+
+// LegacyTunnelNames 是改名前的隧道名（由新到旧），仅用于清理旧服务与旧网卡（BRAND-08）。
+var LegacyTunnelNames = []string{"SigxorQuickTrubo", "quicktrubo"}
 
 // ErrNotInstalled 表示本机未安装 WireGuard for Windows。
 var ErrNotInstalled = fmt.Errorf("未检测到 WireGuard for Windows，请先安装：https://www.wireguard.com/install/")
@@ -40,14 +43,17 @@ func Install(confText string) error {
 		return err
 	}
 	wgExe := filepath.Join(dir, "wireguard.exe")
+	uninstallOld := ""
+	for _, name := range append([]string{TunnelName}, LegacyTunnelNames...) {
+		uninstallOld += "& $wg /uninstalltunnelservice " + name + " 2>$null | Out-Null\n"
+	}
 	script := fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 $wg = '%s'
-& $wg /uninstalltunnelservice %s 2>$null | Out-Null
-Start-Sleep -Milliseconds 400
+%sStart-Sleep -Milliseconds 400
 & $wg /installtunnelservice '%s'
 if ($LASTEXITCODE -ne 0) { throw "启动隧道失败 (exit $LASTEXITCODE)" }
 Start-Sleep -Milliseconds 800
-`, winexec.QuoteSingle(wgExe), TunnelName, winexec.QuoteSingle(confPath))
+`, winexec.QuoteSingle(wgExe), uninstallOld, winexec.QuoteSingle(confPath))
 	res, err := winexec.RunPowerShellElevated(script)
 	if err != nil {
 		return err
@@ -65,13 +71,23 @@ func Uninstall() error {
 		return ErrNotInstalled
 	}
 	wgExe := filepath.Join(dir, "wireguard.exe")
+	names := append([]string{TunnelName}, LegacyTunnelNames...)
+	quoted := make([]string, 0, len(names))
+	for _, name := range names {
+		quoted = append(quoted, "'"+winexec.QuoteSingle(name)+"'")
+	}
 	script := fmt.Sprintf(`$ErrorActionPreference = 'Continue'
-$svc = Get-Service -Name 'WireGuardTunnel$%s' -ErrorAction SilentlyContinue
-if ($null -eq $svc) { exit 0 }
 $wg = '%s'
-& $wg /uninstalltunnelservice %s
-if ($LASTEXITCODE -ne 0) { throw "断开隧道失败 (exit $LASTEXITCODE)" }
-`, TunnelName, winexec.QuoteSingle(wgExe), TunnelName)
+$removed = $false
+foreach ($n in @(%s)) {
+  $svc = Get-Service -Name ('WireGuardTunnel$' + $n) -ErrorAction SilentlyContinue
+  if ($null -eq $svc) { continue }
+  & $wg /uninstalltunnelservice $n
+  if ($LASTEXITCODE -ne 0) { throw ("断开隧道失败 (exit " + $LASTEXITCODE + ")") }
+  $removed = $true
+}
+if (-not $removed) { exit 0 }
+`, winexec.QuoteSingle(wgExe), strings.Join(quoted, ", "))
 	res, err := winexec.RunPowerShellElevated(script)
 	if err != nil {
 		return err

@@ -12,11 +12,11 @@ func TestEncodePowerShell(t *testing.T) {
 }
 
 func TestRunPowerShell(t *testing.T) {
-	res, err := RunPowerShell("Write-Output 'quicktrubo-ok'")
+	res, err := RunPowerShell("Write-Output 'SigxorVpn-ok'")
 	if err != nil {
 		t.Fatalf("RunPowerShell: %v", err)
 	}
-	if res.ExitCode != 0 || !strings.Contains(res.Output, "quicktrubo-ok") {
+	if res.ExitCode != 0 || !strings.Contains(res.Output, "SigxorVpn-ok") {
 		t.Fatalf("unexpected result: %+v", res)
 	}
 	res, err = RunPowerShell("exit 3")

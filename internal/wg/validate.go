@@ -6,7 +6,7 @@ import (
 	"net"
 	"strings"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 // cidrPrefix 解析 CIDR 并返回掩码前缀长度。

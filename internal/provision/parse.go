@@ -39,7 +39,7 @@ echo "FIREWALLD=$(command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --stat
 echo "IPTABLES=$(command -v iptables >/dev/null 2>&1 && echo 1 || echo 0)"
 if [ -f /etc/wireguard/wg0.conf ]; then
   echo "HAS_WGCONF=1"
-  grep -q "managed by quicktrubo" /etc/wireguard/wg0.conf 2>/dev/null && echo "MANAGED=1" || echo "MANAGED=0"
+  grep -qE "managed by (SigxorVpn|SigxorQuickTrubo|quicktrubo)" /etc/wireguard/wg0.conf 2>/dev/null && echo "MANAGED=1" || echo "MANAGED=0"
 else
   echo "HAS_WGCONF=0"
   echo "MANAGED=0"
@@ -99,8 +99,8 @@ func InstallCommand(pkgManager string) (string, error) {
 	}
 }
 
-// SysctlConf 是写入 /etc/sysctl.d/99-quicktrubo.conf 的内容。
-const SysctlConf = "# managed by quicktrubo\nnet.ipv4.ip_forward = 1\n"
+// SysctlConf 是写入 /etc/sysctl.d/99-SigxorVpn.conf 的内容。
+const SysctlConf = "# managed by SigxorVpn\nnet.ipv4.ip_forward = 1\n"
 
 // UpCommand 返回启动隧道的命令。
 func UpCommand(hasSystemd bool) string {

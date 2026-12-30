@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 func TestParseWindowsSteps(t *testing.T) {
 	out := strings.Join([]string{
 		"some noise",
-		"@@QUICKTRUBO_STEP|detect|ok|Windows 11",
-		"@@QUICKTRUBO_STEP|install|skipped|WireGuard for Windows 已安装",
-		"@@QUICKTRUBO_STEP|verify|failed|隧道验证失败: 未找到 wg0",
+		"@@SIGXORVPN_STEP|detect|ok|Windows 11",
+		"@@SIGXORVPN_STEP|install|skipped|WireGuard for Windows 已安装",
+		"@@SIGXORVPN_STEP|verify|failed|隧道验证失败: 未找到 wg0",
 		"",
 	}, "\r\n")
 	steps, logs := ParseWindowsSteps(out)
@@ -58,7 +58,7 @@ func TestBuildWindowsDeployScript(t *testing.T) {
 	srv.OS = model.OSWindows
 	srv.TunnelIP = "10.99.0.1"
 	srv.WGPort = 51820
-	cfg := "# managed by quicktrubo\n[Interface]\nAddress = 10.99.0.1/24\n"
+	cfg := "# managed by SigxorVpn\n[Interface]\nAddress = 10.99.0.1/24\n"
 	script := BuildWindowsDeployScript(&srv, cfg)
 	if !strings.Contains(script, base64.StdEncoding.EncodeToString([]byte(cfg))) {
 		t.Fatal("script should embed base64 config")
@@ -72,13 +72,16 @@ func TestBuildWindowsDeployScript(t *testing.T) {
 	if strings.Contains(script, "__HUB_RULE__") || strings.Contains(script, "__TUNNEL_IP__") || strings.Contains(script, "__CONF_B64__") {
 		t.Fatal("script placeholders not replaced")
 	}
+	if !strings.Contains(script, "FNSoftware\\SigxorVpn") || strings.Contains(script, "ProgramData") {
+		t.Fatal("windows node config should be written under Documents\\FNSoftware\\SigxorVpn")
+	}
 
 	spoke := model.DefaultServer(model.RoleSpoke)
 	spoke.OS = model.OSWindows
 	spoke.TunnelIP = "10.99.0.2"
 	spoke.WGPort = 51820
 	spokeScript := BuildWindowsDeployScript(&spoke, cfg)
-	if strings.Contains(spokeScript, "quicktrubo-WG-Port") {
+	if strings.Contains(spokeScript, "SigxorVpn-WG-Port") {
 		t.Fatal("spoke script should not open inbound UDP port rule")
 	}
 }

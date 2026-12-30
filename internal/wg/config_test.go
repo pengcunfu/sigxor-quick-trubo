@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 func makeServer(t *testing.T, role model.ServerRole, name, host, tunnelIP string, lans ...string) model.Server {
@@ -83,7 +83,7 @@ func TestBuildHubConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildHubConfig: %v", err)
 	}
-	mustContain(t, cfg, "# managed by quicktrubo")
+	mustContain(t, cfg, "# managed by SigxorVpn")
 	mustContain(t, cfg, "Address = 10.99.0.1/24")
 	mustContain(t, cfg, "ListenPort = 51820")
 	mustContain(t, cfg, "PrivateKey = "+net.Servers[0].PrivateKey)
@@ -137,7 +137,7 @@ func TestBuildSpokeConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildSpokeConfig: %v", err)
 	}
-	mustContain(t, cfg, "# managed by quicktrubo")
+	mustContain(t, cfg, "# managed by SigxorVpn")
 	mustContain(t, cfg, "Address = 10.99.0.2/24")
 	mustContain(t, cfg, "PrivateKey = "+net.Servers[1].PrivateKey)
 	mustContain(t, cfg, "PublicKey = "+net.Servers[0].PublicKey)

@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 func TestShellQuote(t *testing.T) {
@@ -23,9 +23,9 @@ func TestShellQuote(t *testing.T) {
 
 func TestDirOf(t *testing.T) {
 	cases := map[string]string{
-		"/etc/wireguard/wg0.conf":        "/etc/wireguard",
-		"/etc/sysctl.d/99-quicktrubo.conf": "/etc/sysctl.d",
-		"/wg0.conf":                      "/",
+		"/etc/wireguard/wg0.conf":                "/etc/wireguard",
+		"/etc/sysctl.d/99-SigxorVpn.conf": "/etc/sysctl.d",
+		"/wg0.conf":                              "/",
 	}
 	for in, want := range cases {
 		if got := dirOf(in); got != want {
@@ -55,7 +55,7 @@ func TestOptionsFromServer(t *testing.T) {
 
 func TestWriteFileRoundTripBase64(t *testing.T) {
 	// WriteFile 用 base64 -d 经 stdin 写入；验证编码/解码无损
-	content := "# managed by quicktrubo\n[Interface]\nPrivateKey = abc+/==\nPostUp = iptables -t nat -A POSTROUTING -s 10.20.0.0/16 -j MASQUERADE\n"
+	content := "# managed by SigxorVpn\n[Interface]\nPrivateKey = abc+/==\nPostUp = iptables -t nat -A POSTROUTING -s 10.20.0.0/16 -j MASQUERADE\n"
 	encoded := base64.StdEncoding.EncodeToString([]byte(content))
 	decoded, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil || string(decoded) != content {

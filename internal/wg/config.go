@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 // InterfaceName 是隧道网卡名称。
@@ -39,7 +39,7 @@ func BuildHubConfig(net *model.Network, hub *model.Server) (string, error) {
 	}
 
 	var b strings.Builder
-	b.WriteString("# managed by quicktrubo\n")
+	b.WriteString("# managed by SigxorVpn\n")
 	b.WriteString("[Interface]\n")
 	fmt.Fprintf(&b, "Address = %s/%d\n", hub.TunnelIP, prefix)
 	fmt.Fprintf(&b, "ListenPort = %d\n", portOrDefault(hub.WGPort))
@@ -109,7 +109,7 @@ func BuildSpokeConfig(net *model.Network, spoke *model.Server) (string, error) {
 	}
 
 	var b strings.Builder
-	b.WriteString("# managed by quicktrubo\n")
+	b.WriteString("# managed by SigxorVpn\n")
 	b.WriteString("[Interface]\n")
 	fmt.Fprintf(&b, "Address = %s/%d\n", spoke.TunnelIP, prefix)
 	fmt.Fprintf(&b, "PrivateKey = %s\n", spoke.PrivateKey)
@@ -144,7 +144,7 @@ func BuildClientConfig(net *model.Network, client *model.ClientDevice, hub *mode
 	}
 
 	var b strings.Builder
-	b.WriteString("# managed by quicktrubo\n")
+	b.WriteString("# managed by SigxorVpn\n")
 	b.WriteString("[Interface]\n")
 	fmt.Fprintf(&b, "Address = %s/%d\n", client.TunnelIP, prefix)
 	fmt.Fprintf(&b, "PrivateKey = %s\n", client.PrivateKey)

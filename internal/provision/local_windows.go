@@ -3,8 +3,8 @@ package provision
 import (
 	"os/exec"
 
-	"quicktrubo/internal/sshx"
-	"quicktrubo/internal/winexec"
+	"SigxorVpn/internal/sshx"
+	"SigxorVpn/internal/winexec"
 )
 
 // runLocalPowerShell 在本机当前权限下执行 PowerShell 脚本。

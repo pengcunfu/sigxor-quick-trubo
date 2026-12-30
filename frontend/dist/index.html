@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>quicktrubo</title>
+  <title>燧岚VPN</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
   <link rel="stylesheet" href="styles.css" />
@@ -26,7 +26,7 @@
         </g>
       </svg>
       <div class="quick-text">
-        <div class="quick-title" id="quickTitle">quicktrubo</div>
+        <div class="quick-title" id="quickTitle">燧岚VPN</div>
         <div class="quick-hint" id="quickHint">WireGuard · Hub-and-Spoke · SSH 下发 · Windows 节点与本机接入</div>
       </div>
       <button id="btnCheckStatus" class="btn btn-sky">检查状态</button>
@@ -115,6 +115,8 @@
     <!-- 状态栏 -->
     <footer class="status-bar">
       <span id="statusText">就绪 · 添加 Hub 与 Spoke 服务器后点击「应用配置到全部」</span>
+      <span id="versionText" class="status-version"></span>
+      <button id="btnCheckUpdate" class="btn btn-light btn-small">检查更新</button>
     </footer>
   </div>
 
@@ -206,6 +208,23 @@
       <div class="modal-actions">
         <button id="clientCancel" class="btn btn-light">取消</button>
         <button id="clientSave" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 更新弹窗 -->
+  <div class="modal-mask" id="updateMask" hidden>
+    <div class="modal">
+      <div class="modal-title">应用更新</div>
+      <div class="modal-body" id="updateBody"></div>
+      <pre class="update-notes" id="updateNotes" hidden></pre>
+      <div class="progress update-progress" id="updateProgress" hidden>
+        <div class="progress-fill" id="updateProgressFill"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="updateRelease" class="btn btn-light" hidden>打开发布页</button>
+        <button id="updateClose" class="btn btn-light">关闭</button>
+        <button id="updateAction" class="btn btn-primary" hidden>下载更新</button>
       </div>
     </div>
   </div>

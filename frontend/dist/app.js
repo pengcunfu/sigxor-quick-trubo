@@ -26,6 +26,7 @@
     selectedClientId: null,
     localStatus: null,
     busy: false,
+    update: null,
   };
 
   // ---------- DOM ----------
@@ -61,6 +62,16 @@
     clientList: $("clientList"),
     btnAddClient: $("btnAddClient"),
     statusText: $("statusText"),
+    versionText: $("versionText"),
+    btnCheckUpdate: $("btnCheckUpdate"),
+    updateMask: $("updateMask"),
+    updateBody: $("updateBody"),
+    updateNotes: $("updateNotes"),
+    updateProgress: $("updateProgress"),
+    updateProgressFill: $("updateProgressFill"),
+    updateRelease: $("updateRelease"),
+    updateClose: $("updateClose"),
+    updateAction: $("updateAction"),
     // 通用弹窗
     modalMask: $("modalMask"),
     modalTitle: $("modalTitle"),
@@ -212,6 +223,90 @@
     } catch (e) {
       console.error(e);
       setStatus("获取状态失败: " + ((e && e.message) || e));
+    }
+  }
+
+  // ---------- 检查更新 / 自动更新 ----------
+  function openExternal(url) {
+    if (!url) return;
+    try {
+      if (window.runtime && typeof window.runtime.BrowserOpenURL === "function") {
+        window.runtime.BrowserOpenURL(url);
+        return;
+      }
+    } catch (e) {
+      // 回退到 window.open
+    }
+    window.open(url, "_blank");
+  }
+
+  function applyUpdateState(s) {
+    if (!s) return;
+    state.update = s;
+    if (s.current_version) el.versionText.textContent = "v" + s.current_version;
+    el.btnCheckUpdate.textContent = s.has_update ? "发现新版本 v" + s.latest_version : "检查更新";
+    el.btnCheckUpdate.disabled = !!(s.checking || s.downloading);
+    if (!el.updateMask.hidden) renderUpdateModal();
+  }
+
+  function renderUpdateModal() {
+    const s = state.update;
+    if (!s) return;
+    const lines = [];
+    lines.push("当前版本 v" + (s.current_version || "-"));
+    if (s.checking) lines.push("正在获取最新版本信息…");
+    else if (s.error) lines.push("检查更新失败: " + s.error);
+    else if (s.has_update) {
+      lines.push("发现新版本 v" + s.latest_version + (s.published_at ? "（" + s.published_at + "）" : ""));
+      lines.push("下载完成后按 latest.json 的 SHA-256 校验，再替换并重启；失败会自动回滚。");
+    } else if (s.checked_at) lines.push("当前已是最新版本");
+    else lines.push("从 GitHub Releases 检查新版本");
+    if (s.downloading) lines.push("正在下载更新…");
+    else if (s.downloaded) lines.push("更新包已下载并通过 SHA-256 校验");
+    el.updateBody.textContent = lines.join("\n");
+
+    if (s.has_update && s.notes) {
+      el.updateNotes.hidden = false;
+      el.updateNotes.textContent = s.notes;
+    } else {
+      el.updateNotes.hidden = true;
+      el.updateNotes.textContent = "";
+    }
+
+    if (s.downloading) {
+      el.updateProgress.hidden = false;
+      const pct = Math.max(0, Math.min(100, Number(s.progress) || 0));
+      el.updateProgressFill.style.width = pct + "%";
+    } else {
+      el.updateProgress.hidden = true;
+      el.updateProgressFill.style.width = "0%";
+    }
+
+    el.updateRelease.hidden = !s.has_update;
+    if (s.downloading) {
+      el.updateAction.hidden = false;
+      el.updateAction.disabled = true;
+      el.updateAction.textContent = "下载中…";
+    } else if (s.has_update && s.downloaded) {
+      el.updateAction.hidden = false;
+      el.updateAction.disabled = false;
+      el.updateAction.textContent = "重启并安装";
+    } else if (s.has_update) {
+      el.updateAction.hidden = false;
+      el.updateAction.disabled = false;
+      el.updateAction.textContent = "下载更新";
+    } else {
+      el.updateAction.hidden = true;
+    }
+    el.updateClose.disabled = !!s.downloading;
+  }
+
+  async function refreshUpdateState() {
+    try {
+      const us = await App().GetUpdateState();
+      applyUpdateState(us);
+    } catch (e) {
+      console.error("get update state failed", e);
     }
   }
 
@@ -896,6 +991,50 @@
     }
   });
 
+  // 更新
+  el.btnCheckUpdate.addEventListener("click", async () => {
+    el.updateMask.hidden = false;
+    renderUpdateModal();
+    try {
+      const st = await App().CheckUpdate();
+      applyUpdateState(st);
+      if (st && !st.has_update && !st.error) setStatus("当前已是最新版本 v" + st.current_version);
+    } catch (e) {
+      const msg = (e && e.message) || String(e);
+      setStatus("检查更新失败: " + msg);
+      applyUpdateState({ ...(state.update || {}), checking: false, error: msg, checked_at: Math.floor(Date.now() / 1000) });
+    }
+    renderUpdateModal();
+  });
+  el.updateClose.addEventListener("click", () => {
+    if (state.update && state.update.downloading) return;
+    el.updateMask.hidden = true;
+  });
+  el.updateRelease.addEventListener("click", () => {
+    const u = state.update;
+    if (u && u.release_url) openExternal(u.release_url);
+  });
+  el.updateAction.addEventListener("click", async () => {
+    const u = state.update;
+    if (!u || !u.has_update) return;
+    try {
+      if (u.downloaded) {
+        el.updateAction.disabled = true;
+        el.updateAction.textContent = "正在重启安装…";
+        await App().InstallUpdate();
+        setStatus("正在安装更新并重启…");
+        return;
+      }
+      await App().DownloadUpdate();
+      setStatus("更新已下载，点击「重启并安装」完成更新");
+    } catch (e) {
+      const msg = (e && e.message) || String(e);
+      setStatus("更新失败: " + msg);
+      showModal(msg, "更新失败", true);
+      await refreshUpdateState();
+    }
+  });
+
   // 凭据弹窗按钮
   el.credCancel.addEventListener("click", () => {
     el.credMask.hidden = true;
@@ -931,7 +1070,8 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (!el.modalMask.hidden) hideModal();
+      if (!el.updateMask.hidden && !(state.update && state.update.downloading)) el.updateMask.hidden = true;
+      else if (!el.modalMask.hidden) hideModal();
       else if (!el.editMask.hidden) el.editMask.hidden = true;
       else if (!el.clientMask.hidden) el.clientMask.hidden = true;
       else if (!el.applyMask.hidden && el.applyClose.disabled === false) el.applyMask.hidden = true;
@@ -951,11 +1091,19 @@
     renderDetail();
     renderHeader();
   });
+  onEvent("update-state", (st) => {
+    const prev = state.update;
+    applyUpdateState(st);
+    if (st && st.has_update && !st.checking && !st.error && (!prev || !prev.has_update)) {
+      setStatus("发现新版本 v" + st.latest_version + "，点击右下角「检查更新」下载安装");
+    }
+  });
 
   // ---------- 初始化 ----------
   (async function init() {
     try {
       await refreshState();
+      await refreshUpdateState();
       refreshLocalStatus();
       setStatus("就绪 · 添加 Hub 与 Spoke 服务器后点击「应用配置到全部」");
     } catch (e) {

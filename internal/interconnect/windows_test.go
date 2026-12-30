@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 func TestSaveLocalWindowsServer(t *testing.T) {

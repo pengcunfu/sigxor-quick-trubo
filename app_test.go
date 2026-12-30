@@ -4,11 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	"quicktrubo/internal/interconnect"
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/interconnect"
+	"SigxorVpn/internal/model"
 )
 
 func TestAppEndToEnd(t *testing.T) {
+	t.Setenv("SIGXORVPN_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	app := NewApp()
 

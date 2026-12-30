@@ -1,14 +1,16 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "quicktrubo",
-  "outputfilename": "quicktrubo",
+  "name": "SigxorVpn",
+  "outputfilename": "SigxorVpn",
   "frontend:dir": "frontend",
   "wailsjsdir": "./frontend",
   "info": {
-    "productName": "quicktrubo",
-    "productVersion": "2.0.0"
+    "companyName": "FNSoftware",
+    "productName": "SigxorVpn",
+    "productVersion": "2.0.0",
+    "comments": "燧岚VPN：通过 SSH 下发 WireGuard 隧道的桌面组网控制台"
   },
   "author": {
-    "name": "quicktrubo"
+    "name": "pengcunfu"
   }
 }

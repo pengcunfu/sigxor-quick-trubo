@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	"quicktrubo/internal/model"
-	"quicktrubo/internal/sshx"
-	"quicktrubo/internal/wg"
+	"SigxorVpn/internal/model"
+	"SigxorVpn/internal/sshx"
+	"SigxorVpn/internal/wg"
 )
 
 // WindowsStep 是 Windows 节点部署脚本输出的一条步骤结果。
@@ -18,7 +18,7 @@ type WindowsStep struct {
 	Message string
 }
 
-const winStepPrefix = "@@QUICKTRUBO_STEP|"
+const winStepPrefix = "@@SIGXORVPN_STEP|"
 
 // ParseWindowsSteps 解析部署脚本中的步骤标记行，并返回剩余日志。
 func ParseWindowsSteps(output string) ([]WindowsStep, string) {
@@ -46,14 +46,14 @@ func ParseWindowsSteps(output string) ([]WindowsStep, string) {
 }
 
 // BuildWindowsDeployScript 生成 Windows 节点的 PowerShell 部署脚本。
-// 脚本通过 `@@QUICKTRUBO_STEP|key|state|message` 行回报每一步结果。
+// 脚本通过 `@@SIGXORVPN_STEP|key|state|message` 行回报每一步结果。
 func BuildWindowsDeployScript(srv *model.Server, cfgText string) string {
 	hubRule := ""
 	if srv.Role == model.RoleHub {
-		hubRule = fmt.Sprintf("  New-NetFirewallRule -DisplayName 'quicktrubo-WG-Port' -Direction Inbound -Protocol UDP -LocalPort %d -Action Allow | Out-Null", effectiveWGPort(srv))
+		hubRule = fmt.Sprintf("  New-NetFirewallRule -DisplayName 'SigxorVpn-WG-Port' -Direction Inbound -Protocol UDP -LocalPort %d -Action Allow | Out-Null", effectiveWGPort(srv))
 	}
 	script := `$ErrorActionPreference = 'Continue'
-function Step([string]$k, [string]$s, [string]$m) { Write-Output ("@@QUICKTRUBO_STEP|" + $k + "|" + $s + "|" + $m) }
+function Step([string]$k, [string]$s, [string]$m) { Write-Output ("@@SIGXORVPN_STEP|" + $k + "|" + $s + "|" + $m) }
 
 Step 'detect' 'running' '正在检测环境...'
 $osName = [System.Environment]::OSVersion.VersionString
@@ -91,11 +91,13 @@ try {
 }
 
 Step 'config' 'running' '正在写入隧道配置...'
-$confDir = Join-Path $env:ProgramData 'quicktrubo'
+$docs = [Environment]::GetFolderPath('MyDocuments')
+if ([string]::IsNullOrWhiteSpace($docs)) { $docs = Join-Path $env:USERPROFILE 'Documents' }
+$confDir = Join-Path $docs 'FNSoftware\SigxorVpn'
 $conf = Join-Path $confDir 'wg0.conf'
 try {
   if (-not (Test-Path $confDir)) { New-Item -ItemType Directory -Force -Path $confDir | Out-Null }
-  if ((Test-Path $conf) -and -not (Select-String -Path $conf -Pattern 'managed by quicktrubo' -Quiet)) {
+  if ((Test-Path $conf) -and -not (Select-String -Path $conf -Pattern 'managed by (SigxorVpn|SigxorQuickTrubo|quicktrubo)' -Quiet)) {
     throw '已存在非本程序管理的 wg0.conf，为避免覆盖已中止'
   }
   [IO.File]::WriteAllBytes($conf, [Convert]::FromBase64String('__CONF_B64__'))
@@ -120,10 +122,12 @@ try {
 
 Step 'firewall' 'running' '正在配置防火墙...'
 try {
+  Remove-NetFirewallRule -DisplayName 'SigxorVpn-*' -ErrorAction SilentlyContinue
+  Remove-NetFirewallRule -DisplayName 'SigxorQuickTrubo-*' -ErrorAction SilentlyContinue
   Remove-NetFirewallRule -DisplayName 'quicktrubo-*' -ErrorAction SilentlyContinue
 __HUB_RULE__
-  New-NetFirewallRule -DisplayName 'quicktrubo-WG0-In' -Direction Inbound -InterfaceAlias 'wg0' -Action Allow -ErrorAction SilentlyContinue | Out-Null
-  New-NetFirewallRule -DisplayName 'quicktrubo-WG0-Out' -Direction Outbound -InterfaceAlias 'wg0' -Action Allow -ErrorAction SilentlyContinue | Out-Null
+  New-NetFirewallRule -DisplayName 'SigxorVpn-WG0-In' -Direction Inbound -InterfaceAlias 'wg0' -Action Allow -ErrorAction SilentlyContinue | Out-Null
+  New-NetFirewallRule -DisplayName 'SigxorVpn-WG0-Out' -Direction Outbound -InterfaceAlias 'wg0' -Action Allow -ErrorAction SilentlyContinue | Out-Null
   Step 'firewall' 'ok' '防火墙规则已配置'
 } catch {
   Step 'firewall' 'failed' ("防火墙配置失败: " + $_.Exception.Message)

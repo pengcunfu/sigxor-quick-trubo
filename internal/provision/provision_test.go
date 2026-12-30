@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"quicktrubo/internal/model"
-	"quicktrubo/internal/wg"
+	"SigxorVpn/internal/model"
+	"SigxorVpn/internal/wg"
 )
 
 func TestParseDetect(t *testing.T) {

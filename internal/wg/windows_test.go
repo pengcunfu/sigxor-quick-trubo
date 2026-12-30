@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 func TestBuildWindowsServerConfigNoHooks(t *testing.T) {
@@ -21,7 +21,7 @@ func TestBuildWindowsServerConfigNoHooks(t *testing.T) {
 	if !strings.Contains(cfg, "Endpoint = 203.0.113.1:51820") || !strings.Contains(cfg, "PersistentKeepalive = 25") {
 		t.Fatalf("windows spoke config missing peer fields:\n%s", cfg)
 	}
-	if !strings.Contains(cfg, "# managed by quicktrubo") {
+	if !strings.Contains(cfg, "# managed by SigxorVpn") {
 		t.Fatalf("windows config missing marker:\n%s", cfg)
 	}
 

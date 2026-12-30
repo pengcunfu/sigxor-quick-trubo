@@ -5,21 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
-
-// Dir 返回应用数据目录：%LOCALAPPDATA%\quicktrubo。
-func Dir() string {
-	base := os.Getenv("LOCALAPPDATA")
-	if base == "" {
-		base = os.Getenv("APPDATA")
-	}
-	if base == "" {
-		home, _ := os.UserHomeDir()
-		base = filepath.Join(home, "AppData", "Local")
-	}
-	return filepath.Join(base, "quicktrubo")
-}
 
 // NetworkPath 返回 network.json 的完整路径。
 func NetworkPath() string { return filepath.Join(Dir(), "network.json") }

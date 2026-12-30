@@ -4,11 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	"quicktrubo/internal/model"
+	"SigxorVpn/internal/model"
 )
 
 func newTestService(t *testing.T) *Service {
 	t.Helper()
+	t.Setenv("SIGXORVPN_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	return NewService()
 }

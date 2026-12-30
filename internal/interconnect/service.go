@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"quicktrubo/internal/model"
-	"quicktrubo/internal/provision"
-	"quicktrubo/internal/settings"
-	"quicktrubo/internal/sshx"
-	"quicktrubo/internal/wg"
-	"quicktrubo/internal/winwg"
+	"SigxorVpn/internal/model"
+	"SigxorVpn/internal/provision"
+	"SigxorVpn/internal/settings"
+	"SigxorVpn/internal/sshx"
+	"SigxorVpn/internal/wg"
+	"SigxorVpn/internal/winwg"
 )
 
 // StepEvent 是部署步骤的状态事件（推送到前端）。
@@ -52,8 +52,9 @@ type Service struct {
 	OnText     func(message string)
 }
 
-// NewService 加载组网配置。
+// NewService 只读导入旧版数据目录（文档\FNSoftware\SigxorQuickTrubo、%LOCALAPPDATA%\quicktrubo 与 文档\FNSoftware\quicktrubo），再加载组网配置。
 func NewService() *Service {
+	_ = settings.ImportLegacy()
 	return &Service{
 		net:      settings.LoadNetwork(),
 		statuses: map[string]model.ServerStatus{},
