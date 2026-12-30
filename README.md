@@ -97,3 +97,7 @@ go test ./...          # 运行全部单元测试
    首次使用前请先安装 [WireGuard for Windows](https://www.wireguard.com/install/)，并确保 Hub 已应用包含本机客户端 peer 的配置。
 7. 可选（Windows 节点）：添加服务器时「节点系统」选 Windows（远程需 Windows OpenSSH + 管理员账号），或勾选「本机节点」
    把当前 Windows 电脑作为 Hub/Spoke 加入组网；本机节点应用时会触发 UAC 提权。Windows 节点暂不支持 SNAT。
+
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE) 开源，版权归属 pengcunfu；版权与第三方归属声明见 [NOTICE](NOTICE)。
